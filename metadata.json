@@ -1,0 +1,6 @@
+{
+  "name": "Kalkulasi Shift — Simulasi Profit & Unit Economics",
+  "description": "Aplikasi simulasi perhitungan omzet, harga jual per pcs, target penjualan per shift, dan keuntungan bersih dengan koreksi logika biaya marketplace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
