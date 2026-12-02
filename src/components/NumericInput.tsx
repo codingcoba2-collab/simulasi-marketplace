@@ -207,7 +207,7 @@ export const NumericInput: React.FC<NumericInputProps> = ({
   };
 
   return (
-    <div className="group flex h-11 w-full min-w-[170px] items-center overflow-hidden rounded-lg border border-slate-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all focus-within:border-teal-700 focus-within:ring-4 focus-within:ring-teal-700/10 hover:border-slate-400">
+    <div className="group flex h-12 sm:h-11 w-full min-w-0 items-center overflow-hidden rounded-xl sm:rounded-lg border border-slate-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all focus-within:border-teal-700 focus-within:ring-4 focus-within:ring-teal-700/10 hover:border-slate-400">
       {prefix && (
         <span className="flex h-full shrink-0 items-center border-r border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-500 select-none">
           {prefix}
@@ -224,10 +224,10 @@ export const NumericInput: React.FC<NumericInputProps> = ({
         onKeyDown={handleKeyDown}
         onChange={handleChange}
         aria-label={ariaLabel}
-        className="h-full w-full min-w-0 flex-1 bg-transparent px-3 text-right font-mono text-[15px] font-semibold text-slate-900 tabular-nums placeholder:text-slate-400 focus:outline-none"
+        className="h-full w-full min-w-0 flex-1 bg-transparent px-3 text-right font-mono text-base sm:text-[15px] font-semibold text-slate-900 tabular-nums placeholder:text-slate-400 focus:outline-none"
       />
       {suffix && (
-        <span className="flex h-full shrink-0 items-center border-l border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-500 select-none">
+        <span className="flex h-full shrink-0 items-center border-l border-slate-200 bg-slate-50 px-2.5 sm:px-3 text-xs font-semibold text-slate-500 select-none">
           {suffix}
         </span>
       )}

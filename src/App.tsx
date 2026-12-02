@@ -1,8 +1,11 @@
 import {useEffect, useMemo, useState} from 'react';
 import {LogicAuditPage} from './components/LogicAuditPage';
+import {OfflineIndicator} from './components/OfflineIndicator';
 import {SettingsPage} from './components/SettingsPage';
 import {SimulatorHome} from './components/SimulatorHome';
 import {ActivePage, TopBar} from './components/TopBar';
+import {UpdatePromptModal} from './components/UpdatePromptModal';
+import {useAppUpdate} from './hooks/useAppUpdate';
 import {
   CalculationModel,
   CostSettings,
@@ -16,13 +19,60 @@ const STORAGE_KEY_SETTINGS = 'kalkulasi_shift_settings_v1';
 const STORAGE_KEY_MODEL = 'kalkulasi_shift_model_v1';
 const STORAGE_KEY_INPUTS = 'kalkulasi_shift_inputs_v1';
 
-function loadFromStorage<T>(key: string, fallback: T): T {
+function loadSettingsFromStorage(): CostSettings {
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return {...fallback, ...JSON.parse(raw)};
+    const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
+    if (!raw) return DEFAULT_COST_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<CostSettings>;
+    const legacyHpp =
+      typeof parsed.hpp === 'number' ? parsed.hpp : DEFAULT_COST_SETTINGS.hpp;
+    const totalBarangBal =
+      typeof parsed.totalBarangBal === 'number' && parsed.totalBarangBal > 0
+        ? parsed.totalBarangBal
+        : DEFAULT_COST_SETTINGS.totalBarangBal;
+    const hargaModalBal =
+      typeof parsed.hargaModalBal === 'number'
+        ? parsed.hargaModalBal
+        : legacyHpp * totalBarangBal;
+
+    return {
+      ...DEFAULT_COST_SETTINGS,
+      ...parsed,
+      hppMode: parsed.hppMode === 'manual' ? 'manual' : 'bal',
+      totalBarangBal,
+      hargaModalBal,
+      hpp: legacyHpp,
+    };
   } catch {
-    return fallback;
+    return DEFAULT_COST_SETTINGS;
+  }
+}
+
+function loadInputsFromStorage(): SimulatorInputs {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_INPUTS);
+    if (!raw) return DEFAULT_SIMULATOR_INPUTS;
+    const parsed = JSON.parse(raw) as Partial<
+      SimulatorInputs & {targetKeuntunganShift?: number}
+    >;
+    const migratedTarget =
+      typeof parsed.targetKeuntungan === 'number'
+        ? parsed.targetKeuntungan
+        : typeof parsed.targetKeuntunganShift === 'number'
+          ? parsed.targetKeuntunganShift
+          : DEFAULT_SIMULATOR_INPUTS.targetKeuntungan;
+
+    return {
+      ...DEFAULT_SIMULATOR_INPUTS,
+      ...parsed,
+      targetKeuntungan: migratedTarget,
+      targetKeuntunganBasis:
+        parsed.targetKeuntunganBasis === 'per_shift'
+          ? 'per_shift'
+          : 'total_period',
+    };
+  } catch {
+    return DEFAULT_SIMULATOR_INPUTS;
   }
 }
 
@@ -30,7 +80,7 @@ export default function App() {
   const [activePage, setActivePage] = useState<ActivePage>('home');
 
   const [settings, setSettings] = useState<CostSettings>(() =>
-    loadFromStorage(STORAGE_KEY_SETTINGS, DEFAULT_COST_SETTINGS)
+    loadSettingsFromStorage()
   );
 
   const [model, setModel] = useState<CalculationModel>(() => {
@@ -50,8 +100,10 @@ export default function App() {
   });
 
   const [inputs, setInputs] = useState<SimulatorInputs>(() =>
-    loadFromStorage(STORAGE_KEY_INPUTS, DEFAULT_SIMULATOR_INPUTS)
+    loadInputsFromStorage()
   );
+
+  const appUpdate = useAppUpdate();
 
   useEffect(() => {
     try {
@@ -95,7 +147,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col pb-16 sm:pb-0">
       <TopBar activePage={activePage} onNavigate={setActivePage} />
 
       <div className="flex-1">
@@ -115,6 +167,11 @@ export default function App() {
             model={model}
             onSave={handleSaveSettings}
             onBack={() => setActivePage('home')}
+            isCheckingUpdate={appUpdate.isChecking}
+            updateAvailable={appUpdate.updateAvailable}
+            currentBuild={appUpdate.currentBuild}
+            onCheckUpdate={appUpdate.checkForUpdate}
+            onOpenUpdatePrompt={appUpdate.reopenPrompt}
           />
         )}
 
@@ -128,8 +185,8 @@ export default function App() {
         )}
       </div>
 
-      <footer className="border-t border-slate-200 bg-white mt-12">
-        <div className="mx-auto max-w-[1200px] px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <footer className="border-t border-slate-200 bg-white mt-8 sm:mt-12">
+        <div className="mx-auto max-w-[1040px] px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <span>Kalkulasi Shift — Simulasi Profit & Unit Economics</span>
           <button
             type="button"
@@ -140,6 +197,16 @@ export default function App() {
           </button>
         </div>
       </footer>
+
+      <OfflineIndicator />
+
+      <UpdatePromptModal
+        open={appUpdate.showPopup}
+        remoteVersion={appUpdate.remoteVersion}
+        isApplying={appUpdate.isApplying}
+        onUpdateNow={() => void appUpdate.applyUpdate()}
+        onDismiss={appUpdate.dismissUpdate}
+      />
     </div>
   );
 }

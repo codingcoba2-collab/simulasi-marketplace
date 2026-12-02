@@ -73,16 +73,16 @@ export const LogicAuditPage: React.FC<LogicAuditPageProps> = ({
     JSON.stringify(settings) === JSON.stringify(DEFAULT_COST_SETTINGS);
 
   return (
-    <main className="mx-auto max-w-[1200px] px-6 py-8 space-y-8">
-      <div className="border-b border-slate-200 pb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <main className="mx-auto max-w-[1040px] px-3.5 sm:px-6 py-4 sm:py-8 space-y-6 sm:space-y-8">
+      <div className="border-b border-slate-200 pb-5 sm:pb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-medium text-slate-500">
             Audit Rumus & Cara Berpikir Bisnis
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Koreksi Logika Perhitungan Profit & Harga Jual
           </h1>
-          <p className="mt-1.5 max-w-3xl text-sm text-slate-600">
+          <p className="mt-1.5 max-w-3xl text-xs sm:text-sm text-slate-600">
             Evaluasi perhitungan awal Anda (`Rp 50.000 - 10% - 21% ... = Rp 9.300/pcs`)
             dibandingkan dengan realita akuntansi marketplace agar margin tidak
             keliru saat menentukan harga jual dan target shift.
@@ -92,7 +92,7 @@ export const LogicAuditPage: React.FC<LogicAuditPageProps> = ({
         <button
           type="button"
           onClick={onBackToHome}
-          className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 rounded-xl sm:rounded-md border border-slate-300 bg-white px-4 min-h-[44px] text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
         >
           <span>Kembali ke Simulasi</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />

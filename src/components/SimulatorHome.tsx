@@ -30,7 +30,7 @@ interface SimulatorHomeProps {
 const TARGET_OPTIONS: {id: CalculationTarget; label: string}[] = [
   {id: 'omzet', label: 'Total Omzet'},
   {id: 'harga_jual', label: 'Harga Jual / pcs'},
-  {id: 'barang_terjual', label: 'Terjual / Shift'},
+  {id: 'barang_terjual', label: 'Target Terjual'},
   {id: 'keuntungan', label: 'Keuntungan'},
 ];
 
@@ -67,13 +67,13 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
             {formatIDR(result.omzetKotorPeriod)}
           </div>
           <p className="mt-2 text-sm text-slate-600">
-            Omzet per shift:{' '}
+            Per hari:{' '}
+            <strong className="font-mono text-slate-900 tabular-nums">
+              {formatIDR(result.omzetKotorHari)}
+            </strong>{' '}
+            · Per shift:{' '}
             <strong className="font-mono text-slate-900 tabular-nums">
               {formatIDR(result.omzetKotorShift)}
-            </strong>{' '}
-            · Bersih setelah return:{' '}
-            <strong className="font-mono text-slate-900 tabular-nums">
-              {formatIDR(result.omzetBersihPeriod)}
             </strong>
           </p>
         </div>
@@ -96,11 +96,12 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
           <p className="mt-2 text-sm text-slate-600">
             Jika terjual{' '}
             <strong className="font-mono text-slate-900 tabular-nums">
-              {formatNumber(result.barangTerjualShift, 0)} pcs/shift
+              {formatNumber(result.barangTerjualHari, 0)} pcs/hari
             </strong>{' '}
-            dengan target untung{' '}
+            ({formatNumber(result.barangTerjualShift, 0)} pcs/shift) selama{' '}
+            {inputs.jumlahHari} hari untuk untung total{' '}
             <strong className="font-mono text-slate-900 tabular-nums">
-              {formatIDR(inputs.targetKeuntunganShift)}/shift
+              {formatIDR(result.keuntunganPeriod)}
             </strong>
             .
           </p>
@@ -109,28 +110,33 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
     }
 
     if (inputs.target === 'barang_terjual') {
-      const roundedPcs = Math.ceil(result.barangTerjualShift);
+      const roundedPcsPerDay = Math.ceil(result.barangTerjualHari);
+      const roundedPcsTotal = Math.ceil(result.barangTerjualPeriod);
       return (
         <div>
           <p className="text-xs font-medium text-slate-500">
-            Harus Menjual dalam 1 Shift
+            Harus Menjual per Hari (Selama {inputs.jumlahHari} Hari ·{' '}
+            {inputs.shiftPerHari} Shift/Hari)
           </p>
           <div className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 font-mono tabular-nums">
-            {formatNumber(roundedPcs)} pcs
+            {formatNumber(roundedPcsPerDay)} pcs
             <span className="text-base font-sans font-medium text-slate-500">
               {' '}
-              / shift
+              / hari
             </span>
           </div>
           <p className="mt-2 text-sm text-slate-600">
-            Hitungan pas:{' '}
-            <span className="font-mono font-semibold text-slate-900 tabular-nums">
-              {formatNumber(result.barangTerjualShift, 1)} pcs
-            </span>{' '}
-            ({formatNumber(result.barangSuksesShift, 1)} sukses cair) · Total{' '}
-            {result.totalShift} shift:{' '}
+            Per shift:{' '}
             <strong className="font-mono text-slate-900 tabular-nums">
-              {formatNumber(Math.ceil(result.barangTerjualPeriod))} pcs
+              {formatNumber(result.barangTerjualShift, 1)} pcs/shift
+            </strong>{' '}
+            (pasnya{' '}
+            <span className="font-mono font-medium text-slate-900 tabular-nums">
+              {formatNumber(result.barangTerjualHari, 1)} pcs/hari
+            </span>
+            ) · Total {inputs.jumlahHari} hari:{' '}
+            <strong className="font-mono text-slate-900 tabular-nums">
+              {formatNumber(roundedPcsTotal)} pcs
             </strong>
           </p>
         </div>
@@ -154,11 +160,15 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
           {formatIDR(result.keuntunganPeriod)}
         </div>
         <p className="mt-2 text-sm text-slate-600">
-          Per shift:{' '}
+          Per hari:{' '}
+          <strong className="font-mono text-slate-900 tabular-nums">
+            {formatIDR(result.keuntunganHari)}
+          </strong>{' '}
+          · Per shift:{' '}
           <strong className="font-mono text-slate-900 tabular-nums">
             {formatIDR(result.keuntunganShift)}
           </strong>{' '}
-          · Rata-rata per pcs:{' '}
+          · Per pcs:{' '}
           <strong className="font-mono text-slate-900 tabular-nums">
             {formatIDR(result.keuntunganPerPcsCheckout)}
           </strong>
@@ -201,11 +211,11 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
   };
 
   return (
-    <main className="mx-auto max-w-[1040px] px-5 sm:px-6 py-8 space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+    <main className="mx-auto max-w-[1040px] px-3.5 sm:px-6 py-4 sm:py-8 space-y-4 sm:space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12 items-start">
         {/* Left: Simple Input Table */}
-        <section className="lg:col-span-6 rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-          <div className="border-b border-slate-200 px-5 sm:px-6 py-4">
+        <section className="lg:col-span-6 rounded-2xl sm:rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+          <div className="border-b border-slate-200 px-4 sm:px-6 py-3.5 sm:py-4">
             <h1 className="text-base font-bold text-slate-900">
               Input Simulasi
             </h1>
@@ -217,15 +227,15 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
               <tr className="block sm:table-row">
                 <td
                   colSpan={2}
-                  className="p-5 bg-slate-50/70 block sm:table-cell"
+                  className="p-4 sm:p-5 bg-slate-50/70 block sm:table-cell"
                 >
-                  <div className="text-xs font-semibold text-slate-700 mb-2.5">
+                  <div className="text-xs font-semibold text-slate-700 mb-2">
                     A. Mau cari apa?
                   </div>
                   <div
                     role="tablist"
                     aria-label="Pilihan yang ingin dihitung"
-                    className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-200/70 p-1"
+                    className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-200/70 p-1"
                   >
                     {TARGET_OPTIONS.map((opt) => {
                       const active = inputs.target === opt.id;
@@ -236,7 +246,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
                           role="tab"
                           aria-selected={active}
                           onClick={() => onUpdateInputs({target: opt.id})}
-                          className={`rounded-md px-3 py-2.5 text-xs font-semibold transition-all whitespace-nowrap truncate ${
+                          className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap truncate ${
                             active
                               ? 'bg-white text-teal-800 shadow-xs ring-1 ring-slate-200/80'
                               : 'text-slate-600 hover:text-slate-900'
@@ -253,7 +263,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
               {/* Harga Jual/pcs (muncul jika bukan sedang mencari Harga Jual) */}
               {inputs.target !== 'harga_jual' && (
                 <tr className="block sm:table-row">
-                  <td className="pt-4 pb-1.5 px-5 sm:py-4 sm:pl-6 sm:pr-3 block sm:table-cell align-middle">
+                  <td className="pt-3.5 pb-1.5 px-4 sm:py-4 sm:pl-6 sm:pr-3 block sm:table-cell align-middle">
                     <label
                       htmlFor="input-harga-jual"
                       className="font-medium text-slate-900 block"
@@ -261,7 +271,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
                       Harga Jual / pcs
                     </label>
                   </td>
-                  <td className="pb-4 pt-1 px-5 sm:py-4 sm:pl-3 sm:pr-6 sm:w-[250px] block sm:table-cell align-middle">
+                  <td className="pb-3.5 pt-1 px-4 sm:py-4 sm:pl-3 sm:pr-6 sm:w-[250px] block sm:table-cell align-middle">
                     <NumericInput
                       id="input-harga-jual"
                       value={inputs.hargaJual}
@@ -274,10 +284,10 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
                 </tr>
               )}
 
-              {/* Barang Terjual (muncul jika bukan sedang mencari Terjual / Shift) */}
+              {/* Barang Terjual (muncul jika bukan sedang mencari Target Terjual) */}
               {inputs.target !== 'barang_terjual' && (
                 <tr className="block sm:table-row">
-                  <td className="pt-4 pb-1.5 px-5 sm:py-4 sm:pl-6 sm:pr-3 block sm:table-cell align-middle">
+                  <td className="pt-3.5 pb-1.5 px-4 sm:py-4 sm:pl-6 sm:pr-3 block sm:table-cell align-middle">
                     <label
                       htmlFor="input-barang-terjual"
                       className="font-medium text-slate-900 block"
@@ -285,7 +295,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
                       Terjual per Shift
                     </label>
                   </td>
-                  <td className="pb-4 pt-1 px-5 sm:py-4 sm:pl-3 sm:pr-6 sm:w-[250px] block sm:table-cell align-middle">
+                  <td className="pb-3.5 pt-1 px-4 sm:py-4 sm:pl-3 sm:pr-6 sm:w-[250px] block sm:table-cell align-middle">
                     <NumericInput
                       id="input-barang-terjual"
                       value={inputs.barangTerjual}
@@ -298,39 +308,69 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
                 </tr>
               )}
 
-              {/* Target Keuntungan (muncul saat cari Harga Jual atau Terjual / Shift) */}
+              {/* Target Keuntungan (muncul saat cari Harga Jual atau Target Terjual) */}
               {(inputs.target === 'harga_jual' ||
                 inputs.target === 'barang_terjual') && (
                 <tr className="block sm:table-row">
-                  <td className="pt-4 pb-1.5 px-5 sm:py-4 sm:pl-6 sm:pr-3 block sm:table-cell align-middle">
-                    <label
-                      htmlFor="input-target-laba"
-                      className="font-medium text-slate-900 block"
-                    >
-                      Target Untung / Shift
-                    </label>
-                    {inputs.target === 'barang_terjual' && (
+                  <td className="pt-3.5 pb-1.5 px-4 sm:py-4 sm:pl-6 sm:pr-3 block sm:table-cell align-middle">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="input-target-laba"
+                        className="font-medium text-slate-900 block"
+                      >
+                        Target Untung
+                      </label>
+                      {inputs.target === 'barang_terjual' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateInputs({targetKeuntungan: 0})
+                          }
+                          className="text-xs font-semibold text-teal-700 hover:text-teal-800 underline py-0.5"
+                        >
+                          Hitung impas (Rp 0)
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-2 inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
                       <button
                         type="button"
                         onClick={() =>
-                          onUpdateInputs({targetKeuntunganShift: 0})
+                          onUpdateInputs({targetKeuntunganBasis: 'total_period'})
                         }
-                        className="mt-0.5 text-xs font-semibold text-teal-700 hover:text-teal-800 underline"
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          inputs.targetKeuntunganBasis === 'total_period'
+                            ? 'bg-white text-teal-800 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
-                        Hitung impas (Rp 0)
+                        Total {inputs.jumlahHari} Hari
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateInputs({targetKeuntunganBasis: 'per_shift'})
+                        }
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          inputs.targetKeuntunganBasis === 'per_shift'
+                            ? 'bg-white text-teal-800 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Per 1 Shift
+                      </button>
+                    </div>
                   </td>
-                  <td className="pb-4 pt-1 px-5 sm:py-4 sm:pl-3 sm:pr-6 sm:w-[250px] block sm:table-cell align-middle">
+                  <td className="pb-3.5 pt-1 px-4 sm:py-4 sm:pl-3 sm:pr-6 sm:w-[250px] block sm:table-cell align-middle">
                     <NumericInput
                       id="input-target-laba"
-                      value={inputs.targetKeuntunganShift}
+                      value={inputs.targetKeuntungan}
                       onChange={(val) =>
-                        onUpdateInputs({targetKeuntunganShift: val})
+                        onUpdateInputs({targetKeuntungan: val})
                       }
                       prefix="Rp"
                       min={0}
-                      ariaLabel="Target Keuntungan per Shift"
+                      ariaLabel="Target Keuntungan"
                     />
                   </td>
                 </tr>
@@ -340,9 +380,9 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
               <tr className="block sm:table-row">
                 <td
                   colSpan={2}
-                  className="p-5 bg-slate-50/50 block sm:table-cell"
+                  className="p-4 sm:p-5 bg-slate-50/50 block sm:table-cell"
                 >
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center justify-between mb-2.5">
                     <span className="text-xs font-semibold text-slate-700">
                       B. Jumlah Hari & Shift
                     </span>
@@ -351,7 +391,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                     <div>
                       <label
                         htmlFor="input-jumlah-hari"
@@ -377,7 +417,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
                         htmlFor="input-shift-hari"
                         className="block text-xs font-medium text-slate-600 mb-1.5"
                       >
-                        Shift dalam Sehari
+                        Shift / Hari
                       </label>
                       <NumericInput
                         id="input-shift-hari"
@@ -397,16 +437,19 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
             </tbody>
           </table>
 
-          <div className="border-t border-slate-200 bg-slate-50/60 px-5 sm:px-6 py-3 flex items-center justify-between gap-3 text-xs text-slate-600">
+          <div className="border-t border-slate-200 bg-slate-50/60 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-xs text-slate-600">
             <span className="truncate">
-              Return {formatPercent(settings.estimasiReturnPct, 0)} · Admin{' '}
-              {formatPercent(settings.biayaAdminPct, 0)} · HPP{' '}
-              {formatIDR(settings.hpp)} · Iklan {formatIDR(settings.iklan)}
+              {settings.hppMode === 'bal'
+                ? `Bal ${formatIDR(settings.hargaModalBal)} (${formatNumber(settings.totalBarangBal)} pcs · HPP ${formatIDR(result.effectiveHpp)})`
+                : `HPP ${formatIDR(result.effectiveHpp)}`}{' '}
+              · Return {formatPercent(settings.estimasiReturnPct, 0)} · Admin{' '}
+              {formatPercent(settings.biayaAdminPct, 0)} · Iklan{' '}
+              {formatIDR(settings.iklan)}
             </span>
             <button
               type="button"
               onClick={onOpenSettings}
-              className="font-semibold text-teal-700 hover:text-teal-800 underline whitespace-nowrap shrink-0"
+              className="font-semibold text-teal-700 hover:text-teal-800 underline whitespace-nowrap shrink-0 min-h-[36px] flex items-center"
             >
               Ubah Setting
             </button>
@@ -414,8 +457,8 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
         </section>
 
         {/* Right: Clean Focused Result Card */}
-        <section className="lg:col-span-6 rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <section className="lg:col-span-6 rounded-2xl sm:rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-4 sm:p-6 space-y-5 sm:space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5 sm:pb-4">
             <h2 className="text-sm font-semibold text-slate-700">
               Hasil Perhitungan
             </h2>
@@ -425,7 +468,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
           {renderPrimaryResult()}
 
           {result.warningMessage && result.valid && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
               <AlertTriangle
                 className="h-4 w-4 text-amber-700 shrink-0 mt-0.5"
                 aria-hidden="true"
@@ -435,7 +478,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
           )}
 
           {/* Compact Key Numbers */}
-          <div className="border-t border-slate-200 pt-5 grid grid-cols-2 gap-4 text-sm">
+          <div className="border-t border-slate-200 pt-4 sm:pt-5 grid grid-cols-2 gap-3.5 sm:gap-4 text-sm">
             <div>
               <p className="text-xs text-slate-500">Omzet Kotor / Shift</p>
               <p className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
@@ -466,21 +509,45 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
             </div>
 
             <div>
-              <p className="text-xs text-slate-500">Estimasi Cair vs Return</p>
+              <p className="text-xs text-slate-500">Cair vs Return</p>
               <p className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
                 {result.valid
-                  ? `${formatNumber(result.barangSuksesShift, 1)} cair · ${formatNumber(result.barangReturnShift, 1)} return`
+                  ? `${formatNumber(result.barangSuksesShift, 1)} · ${formatNumber(result.barangReturnShift, 1)} pcs`
                   : '—'}
               </p>
             </div>
+
+            {settings.hppMode === 'bal' && result.estimasiBalPeriod !== null && (
+              <>
+                <div>
+                  <p className="text-xs text-slate-500">
+                    Modal Bal ({formatNumber(settings.totalBarangBal)} pcs/bal)
+                  </p>
+                  <p className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
+                    {formatIDR(settings.hargaModalBal)}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-slate-500">
+                    Kebutuhan Bal ({inputs.jumlahHari} Hari)
+                  </p>
+                  <p className="mt-1 font-mono font-semibold text-teal-800 tabular-nums">
+                    {result.valid
+                      ? `${formatNumber(result.estimasiBalPeriod, 1)} bal`
+                      : '—'}
+                  </p>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Expandable Breakdown Toggle */}
-          <div className="border-t border-slate-100 pt-4">
+          <div className="border-t border-slate-100 pt-2">
             <button
               type="button"
               onClick={() => setShowDetails((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-800"
+              className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-teal-700 hover:text-teal-800"
             >
               <span>
                 {showDetails
@@ -499,8 +566,8 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
 
       {/* Collapsible Clean Breakdown Table */}
       {showDetails && (
-        <section className="rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-          <div className="border-b border-slate-200 px-6 py-4">
+        <section className="rounded-2xl sm:rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+          <div className="border-b border-slate-200 px-4 sm:px-6 py-3.5 sm:py-4">
             <h2 className="text-sm font-semibold text-slate-900">
               Rincian Potongan Biaya ({inputs.jumlahHari} Hari ·{' '}
               {result.totalShift} Shift)
@@ -511,54 +578,76 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
-                  <th className="py-3 px-6">Komponen</th>
-                  <th className="py-3 px-4 text-right">Per Pcs</th>
-                  <th className="py-3 px-4 text-right">Per 1 Shift</th>
-                  <th className="py-3 px-6 text-right">
+                  <th className="py-2.5 px-4 sm:py-3 sm:px-6 whitespace-nowrap">Komponen</th>
+                  <th className="py-2.5 px-3 sm:py-3 sm:px-4 text-right whitespace-nowrap">
+                    {result.model === 'marketplace_realistis'
+                      ? 'Per Pcs Sukses'
+                      : 'Per Pcs'}
+                  </th>
+                  <th className="py-2.5 px-3 sm:py-3 sm:px-4 text-right whitespace-nowrap">Per 1 Shift</th>
+                  <th className="py-2.5 px-4 sm:py-3 sm:px-6 text-right whitespace-nowrap">
                     Total ({result.totalShift} Shift)
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
-                {result.breakdown.map((row) => (
-                  <tr key={row.label} className="hover:bg-slate-50/50">
-                    <td className="py-3 px-6 font-medium text-slate-900">
-                      {row.label}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
-                      {row.isDeduction
-                        ? `-${formatIDR(row.perPcs)}`
-                        : formatIDR(row.perPcs)}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
-                      {row.isDeduction
-                        ? `-${formatIDR(row.perShift)}`
-                        : formatIDR(row.perShift)}
-                    </td>
-                    <td className="py-3 px-6 text-right font-mono tabular-nums text-slate-700">
-                      {row.isDeduction
-                        ? `-${formatIDR(row.perPeriod)}`
-                        : formatIDR(row.perPeriod)}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-slate-200 text-xs sm:text-sm">
+                {result.breakdown.map((row) => {
+                  const isSubtotal = row.rowKind === 'subtotal';
+                  return (
+                    <tr
+                      key={row.label}
+                      className={
+                        isSubtotal
+                          ? 'bg-slate-50/80 font-semibold'
+                          : 'hover:bg-slate-50/50'
+                      }
+                    >
+                      <td className="py-2.5 px-4 sm:py-3 sm:px-6 font-medium text-slate-900">
+                        {row.label}
+                      </td>
+                      <td className="py-2.5 px-3 sm:py-3 sm:px-4 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        {row.perPcsLabel
+                          ? row.perPcsLabel
+                          : row.isDeduction
+                            ? `-${formatIDR(row.perPcs)}`
+                            : formatIDR(row.perPcs)}
+                      </td>
+                      <td className="py-2.5 px-3 sm:py-3 sm:px-4 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        {row.isDeduction
+                          ? `-${formatIDR(row.perShift)}`
+                          : formatIDR(row.perShift)}
+                      </td>
+                      <td className="py-2.5 px-4 sm:py-3 sm:px-6 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        {row.isDeduction
+                          ? `-${formatIDR(row.perPeriod)}`
+                          : formatIDR(row.perPeriod)}
+                      </td>
+                    </tr>
+                  );
+                })}
                 <tr className="bg-slate-50 font-bold">
-                  <td className="py-3.5 px-6 text-slate-900">
+                  <td className="py-3 px-4 sm:py-3.5 sm:px-6 text-slate-900">
                     Keuntungan Bersih
                   </td>
                   <td
-                    className={`py-3.5 px-4 text-right font-mono tabular-nums ${
-                      result.keuntunganPerPcsCheckout >= 0
+                    className={`py-3 px-3 sm:py-3.5 sm:px-4 text-right font-mono tabular-nums whitespace-nowrap ${
+                      (result.model === 'marketplace_realistis'
+                        ? result.keuntunganPerPcsSukses
+                        : result.keuntunganPerPcsCheckout) >= 0
                         ? 'text-emerald-700'
                         : 'text-red-700'
                     }`}
                   >
                     {result.valid
-                      ? formatIDR(result.keuntunganPerPcsCheckout)
+                      ? formatIDR(
+                          result.model === 'marketplace_realistis'
+                            ? result.keuntunganPerPcsSukses
+                            : result.keuntunganPerPcsCheckout
+                        )
                       : '—'}
                   </td>
                   <td
-                    className={`py-3.5 px-4 text-right font-mono tabular-nums ${
+                    className={`py-3 px-3 sm:py-3.5 sm:px-4 text-right font-mono tabular-nums whitespace-nowrap ${
                       result.keuntunganShift >= 0
                         ? 'text-emerald-700'
                         : 'text-red-700'
@@ -567,7 +656,7 @@ export const SimulatorHome: React.FC<SimulatorHomeProps> = ({
                     {result.valid ? formatIDR(result.keuntunganShift) : '—'}
                   </td>
                   <td
-                    className={`py-3.5 px-6 text-right font-mono tabular-nums ${
+                    className={`py-3 px-4 sm:py-3.5 sm:px-6 text-right font-mono tabular-nums whitespace-nowrap ${
                       result.keuntunganPeriod >= 0
                         ? 'text-emerald-700'
                         : 'text-red-700'

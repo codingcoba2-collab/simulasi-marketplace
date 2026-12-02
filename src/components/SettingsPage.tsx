@@ -1,18 +1,36 @@
 import React, {useState} from 'react';
-import {Check, RotateCcw, Save} from 'lucide-react';
+import {Check, RefreshCw, RotateCcw, Save, Wifi, WifiOff} from 'lucide-react';
+import {useOnlineStatus} from '../hooks/useOnlineStatus';
 import {
   CalculationModel,
   CostSettings,
   DEFAULT_COST_SETTINGS,
 } from '../types/simulator';
-import {formatIDR, formatPercent} from '../utils/calculator';
+import {
+  formatIDR,
+  formatNumber,
+  formatPercent,
+  resolveEffectiveHpp,
+} from '../utils/calculator';
 import {NumericInput} from './NumericInput';
+import {PWAInstallButton} from './PWAInstallButton';
+
+interface AppBuildInfo {
+  buildId: string;
+  builtAt: string;
+  commitSha: string | null;
+}
 
 interface SettingsPageProps {
   settings: CostSettings;
   model: CalculationModel;
   onSave: (newSettings: CostSettings, newModel: CalculationModel) => void;
   onBack: () => void;
+  isCheckingUpdate?: boolean;
+  updateAvailable?: boolean;
+  currentBuild?: AppBuildInfo;
+  onCheckUpdate?: () => Promise<boolean>;
+  onOpenUpdatePrompt?: () => void;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -20,16 +38,37 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   model,
   onSave,
   onBack,
+  isCheckingUpdate = false,
+  updateAvailable = false,
+  currentBuild,
+  onCheckUpdate,
+  onOpenUpdatePrompt,
 }) => {
   const [draft, setDraft] = useState<CostSettings>(settings);
   const [draftModel, setDraftModel] = useState<CalculationModel>(model);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [checkResultMessage, setCheckResultMessage] = useState<string | null>(
+    null
+  );
+  const isOnline = useOnlineStatus();
 
   const updateField = <K extends keyof CostSettings>(
     key: K,
     value: CostSettings[K]
   ) => {
-    setDraft((prev) => ({...prev, [key]: value}));
+    setDraft((prev) => {
+      const next = {...prev, [key]: value};
+      if (
+        next.hppMode === 'bal' &&
+        (key === 'hargaModalBal' ||
+          key === 'totalBarangBal' ||
+          key === 'hppMode')
+      ) {
+        const qty = Math.max(1, next.totalBarangBal || 1);
+        next.hpp = Math.round(Math.max(0, next.hargaModalBal) / qty);
+      }
+      return next;
+    });
     setSavedNotice(false);
   };
 
@@ -50,32 +89,55 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     setSavedNotice(false);
   };
 
+  const handleManualUpdateCheck = async () => {
+    if (!onCheckUpdate) return;
+    setCheckResultMessage(null);
+    const found = await onCheckUpdate();
+    if (found) {
+      onOpenUpdatePrompt?.();
+      setCheckResultMessage('Versi baru ditemukan dan siap dipasang.');
+    } else {
+      setCheckResultMessage('Aplikasi sudah menggunakan versi terbaru.');
+    }
+  };
+
+  const formattedBuildTime = currentBuild?.builtAt
+    ? new Date(currentBuild.builtAt).toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
+
+  const effectiveHpp = resolveEffectiveHpp(draft);
   const totalFixedPerShift = draft.iklan + draft.gajiPokok;
   const totalFixedUnitFee =
-    draft.biayaLayanan + draft.hpp + draft.insentif;
+    draft.biayaLayanan + effectiveHpp + draft.insentif;
 
   return (
-    <main className="mx-auto max-w-[1200px] px-6 py-8">
-      <div className="mb-8 flex flex-col gap-2 md:flex-row md:items-end md:justify-between border-b border-slate-200 pb-6">
+    <main className="mx-auto max-w-[1040px] px-3.5 sm:px-6 py-4 sm:py-8">
+      <div className="mb-6 sm:mb-8 flex flex-col gap-3 md:flex-row md:items-end md:justify-between border-b border-slate-200 pb-5 sm:pb-6">
         <div>
           <p className="text-xs font-medium text-slate-500">
             Konfigurasi Komponen Biaya · Halaman Pengaturan
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Pengaturan Parameter Biaya & Rumus
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
+          <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-slate-600">
             Atur komponen biaya tetap per shift, biaya variabel per produk,
             persentase potongan marketplace, serta metode kalkulasi yang dipakai
             di halaman beranda.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0 pt-2 md:pt-0">
+        <div className="flex items-center gap-3 shrink-0 pt-1 md:pt-0">
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 rounded-xl sm:rounded-md border border-slate-300 bg-white px-4 min-h-[44px] text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>Reset Contoh Awal</span>
@@ -83,10 +145,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </div>
 
-      <form onSubmit={handleSaveAndReturn} className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+      <form onSubmit={handleSaveAndReturn} className="grid grid-cols-1 gap-5 sm:gap-8 lg:grid-cols-12 items-start">
         {/* Left column: Structured Parameter Table */}
-        <section className="lg:col-span-8 rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-          <div className="border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+        <section className="lg:col-span-8 rounded-2xl sm:rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+          <div className="border-b border-slate-200 px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
                 Daftar Komponen Biaya Operasional
@@ -195,33 +257,149 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   </td>
                 </tr>
 
-                <tr className="block md:table-row hover:bg-slate-50/60 transition-colors">
-                  <td className="pt-4 pb-1.5 px-5 md:py-4 md:px-6 block md:table-cell align-middle">
-                    <label
-                      htmlFor="setting-hpp"
-                      className="font-medium text-slate-900 block"
-                    >
-                      HPP (Harga Pokok Penjualan)
-                    </label>
-                    <span className="text-xs text-slate-500">
-                      Modal beli / produksi barang per unit
-                    </span>
-                  </td>
-                  <td className="px-5 pb-2 md:py-4 md:px-4 text-xs text-slate-600 whitespace-nowrap block md:table-cell align-middle">
-                    Rupiah / pcs
-                  </td>
-                  <td className="pb-4 px-5 md:py-4 md:px-6 md:w-[260px] block md:table-cell align-middle">
-                    <NumericInput
-                      id="setting-hpp"
-                      value={draft.hpp}
-                      onChange={(val) => updateField('hpp', val)}
-                      prefix="Rp"
-                      min={0}
-                      step={500}
-                      ariaLabel="HPP per pcs"
-                    />
+                {/* Mode HPP: Karung Bal vs Manual */}
+                <tr className="block md:table-row bg-slate-50/60">
+                  <td colSpan={3} className="px-5 py-3.5 md:px-6 block md:table-cell">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold text-slate-900 text-sm block">
+                          HPP / Modal Barang (Sistem Karung Bal)
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          Hitung HPP otomatis dari Harga Modal Bal ÷ Total Barang dalam bal
+                        </span>
+                      </div>
+                      <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => updateField('hppMode', 'bal')}
+                          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                            draft.hppMode === 'bal'
+                              ? 'bg-white text-teal-800 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Karung Bal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateField('hppMode', 'manual')}
+                          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                            draft.hppMode === 'manual'
+                              ? 'bg-white text-teal-800 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Manual / pcs
+                        </button>
+                      </div>
+                    </div>
                   </td>
                 </tr>
+
+                {draft.hppMode === 'bal' ? (
+                  <>
+                    <tr className="block md:table-row hover:bg-slate-50/60 transition-colors">
+                      <td className="pt-4 pb-1.5 px-5 md:py-4 md:px-6 block md:table-cell align-middle">
+                        <label
+                          htmlFor="setting-modal-bal"
+                          className="font-medium text-slate-900 block"
+                        >
+                          Harga Modal Bal
+                        </label>
+                        <span className="text-xs text-slate-500">
+                          Harga beli 1 karung bal (termasuk ongkir bal jika ada)
+                        </span>
+                      </td>
+                      <td className="px-5 pb-2 md:py-4 md:px-4 text-xs text-slate-600 whitespace-nowrap block md:table-cell align-middle">
+                        Rupiah / bal
+                      </td>
+                      <td className="pb-4 px-5 md:py-4 md:px-6 md:w-[260px] block md:table-cell align-middle">
+                        <NumericInput
+                          id="setting-modal-bal"
+                          value={draft.hargaModalBal}
+                          onChange={(val) => updateField('hargaModalBal', val)}
+                          prefix="Rp"
+                          min={0}
+                          step={50000}
+                          ariaLabel="Harga Modal Bal"
+                        />
+                      </td>
+                    </tr>
+
+                    <tr className="block md:table-row hover:bg-slate-50/60 transition-colors">
+                      <td className="pt-4 pb-1.5 px-5 md:py-4 md:px-6 block md:table-cell align-middle">
+                        <label
+                          htmlFor="setting-total-barang-bal"
+                          className="font-medium text-slate-900 block"
+                        >
+                          Total Barang dalam 1 Bal
+                        </label>
+                        <span className="text-xs text-slate-500">
+                          Jumlah pcs barang layak jual dari 1 karung bal
+                        </span>
+                      </td>
+                      <td className="px-5 pb-2 md:py-4 md:px-4 text-xs text-slate-600 whitespace-nowrap block md:table-cell align-middle">
+                        pcs / bal
+                      </td>
+                      <td className="pb-4 px-5 md:py-4 md:px-6 md:w-[260px] block md:table-cell align-middle">
+                        <NumericInput
+                          id="setting-total-barang-bal"
+                          value={draft.totalBarangBal}
+                          onChange={(val) =>
+                            updateField('totalBarangBal', Math.max(1, val))
+                          }
+                          suffix="pcs"
+                          min={1}
+                          step={5}
+                          ariaLabel="Total Barang dalam 1 Bal"
+                        />
+                      </td>
+                    </tr>
+
+                    <tr className="block md:table-row bg-teal-50/40">
+                      <td colSpan={3} className="px-5 py-3 md:px-6 block md:table-cell">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-600">
+                            HPP otomatis per pcs ({formatIDR(draft.hargaModalBal)} ÷{' '}
+                            {formatNumber(Math.max(1, draft.totalBarangBal), 0)} pcs):
+                          </span>
+                          <span className="font-mono text-sm font-bold text-teal-800 tabular-nums">
+                            {formatIDR(effectiveHpp)} / pcs
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  </>
+                ) : (
+                  <tr className="block md:table-row hover:bg-slate-50/60 transition-colors">
+                    <td className="pt-4 pb-1.5 px-5 md:py-4 md:px-6 block md:table-cell align-middle">
+                      <label
+                        htmlFor="setting-hpp"
+                        className="font-medium text-slate-900 block"
+                      >
+                        HPP (Harga Pokok Penjualan)
+                      </label>
+                      <span className="text-xs text-slate-500">
+                        Modal beli / produksi barang per unit
+                      </span>
+                    </td>
+                    <td className="px-5 pb-2 md:py-4 md:px-4 text-xs text-slate-600 whitespace-nowrap block md:table-cell align-middle">
+                      Rupiah / pcs
+                    </td>
+                    <td className="pb-4 px-5 md:py-4 md:px-6 md:w-[260px] block md:table-cell align-middle">
+                      <NumericInput
+                        id="setting-hpp"
+                        value={draft.hpp}
+                        onChange={(val) => updateField('hpp', val)}
+                        prefix="Rp"
+                        min={0}
+                        step={500}
+                        ariaLabel="HPP per pcs"
+                      />
+                    </td>
+                  </tr>
+                )}
 
                 <tr className="block md:table-row hover:bg-slate-50/60 transition-colors">
                   <td className="pt-4 pb-1.5 px-5 md:py-4 md:px-6 block md:table-cell align-middle">
@@ -453,7 +631,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div className="pt-2 space-y-2.5">
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl sm:rounded-md bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
               >
                 <Save className="h-4 w-4" aria-hidden="true" />
                 <span>Simpan & Kembali ke Beranda</span>
@@ -463,18 +641,102 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveOnly}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="min-h-[44px] rounded-xl sm:rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   Simpan Saja
                 </button>
                 <button
                   type="button"
                   onClick={onBack}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="min-h-[44px] rounded-xl sm:rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   Batal
                 </button>
               </div>
+            </div>
+          </div>
+
+          {/* Aplikasi Online & Pembaruan */}
+          <div className="rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Aplikasi Online & Pembaruan
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Pembaruan otomatis terdeteksi dalam beberapa detik setelah perubahan dirilis ke server.
+                </p>
+              </div>
+            </div>
+
+            <dl className="space-y-2 text-xs border-t border-slate-100 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-slate-600">Status Koneksi</dt>
+                <dd
+                  className={`inline-flex items-center gap-1.5 font-semibold ${
+                    isOnline ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {isOnline ? (
+                    <>
+                      <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Terhubung Online</span>
+                    </>
+                  ) : (
+                    <>
+                      <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Mode Offline</span>
+                    </>
+                  )}
+                </dd>
+              </div>
+              {formattedBuildTime && (
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-slate-600">Versi Terpasang</dt>
+                  <dd className="font-mono text-slate-800 tabular-nums">
+                    {formattedBuildTime}
+                    {currentBuild?.commitSha ? ` · ${currentBuild.commitSha}` : ''}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            {checkResultMessage && (
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                {checkResultMessage}
+              </div>
+            )}
+
+            <div className="space-y-2.5 pt-1">
+              {updateAvailable && onOpenUpdatePrompt && (
+                <button
+                  type="button"
+                  onClick={onOpenUpdatePrompt}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl sm:rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 transition-colors"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <span>Update Tersedia — Pasang Sekarang</span>
+                </button>
+              )}
+
+              {onCheckUpdate && (
+                <button
+                  type="button"
+                  onClick={() => void handleManualUpdateCheck()}
+                  disabled={isCheckingUpdate || !isOnline}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl sm:rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 ${isCheckingUpdate ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {isCheckingUpdate ? 'Memeriksa Server...' : 'Cek Pembaruan'}
+                  </span>
+                </button>
+              )}
+
+              <PWAInstallButton />
             </div>
           </div>
         </aside>
